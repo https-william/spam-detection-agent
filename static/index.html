@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spam Detection Agent</title>
+  <style>
+    :root {
+      --bg: #F5F6F8;
+      --surface: #FFFFFF;
+      --subtle: #F8F9FB;
+      --border: #E5E7EB;
+      --border-strong: #CBD5E1;
+      --ink: #111827;
+      --ink-secondary: #4B5563;
+      --ink-muted: #6B7280;
+      --primary: #111827;
+      --primary-fg: #FFFFFF;
+      --safe-bg: #EEF2FF;
+      --safe-fg: #3730A3;
+      --warn-bg: #FEF3C7;
+      --warn-fg: #92400E;
+      --spam-bg: #FEE2E2;
+      --spam-fg: #991B1B;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      --font-mono: "SF Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0D0F12;
+      --surface: #15181E;
+      --subtle: #1B1F27;
+      --border: #262B35;
+      --border-strong: #374050;
+      --ink: #F3F4F6;
+      --ink-secondary: #9CA3AF;
+      --ink-muted: #6B7280;
+      --primary: #F3F4F6;
+      --primary-fg: #0D0F12;
+      --safe-bg: rgba(129, 140, 248, 0.16);
+      --safe-fg: #A5B4FC;
+      --warn-bg: rgba(251, 191, 36, 0.16);
+      --warn-fg: #FCD34D;
+      --spam-bg: rgba(248, 113, 113, 0.16);
+      --spam-fg: #FCA5A5;
+      --shadow: none;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 1.65rem; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2; }
+    .sub { font-size: 0.9rem; color: var(--ink-secondary); margin-top: 4px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .tabs {
+      display: inline-flex;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .tab {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 550;
+      padding: 6px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .tab[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 126px;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: var(--subtle);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.94rem;
+      line-height: 1.55;
+      padding: 12px 14px;
+      resize: vertical;
+    }
+    textarea:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 560;
+      padding: 0 14px;
+      height: 36px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: transparent; font-weight: 600; }
+    .btn-sm { height: 30px; padding: 0 10px; font-size: 0.78rem; }
+
+    .samples { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+
+    .verdict-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 11px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 650;
+    }
+    .badge-Safe { background: var(--safe-bg); color: var(--safe-fg); }
+    .badge-Suspicious { background: var(--warn-bg); color: var(--warn-fg); }
+    .badge-Spam { background: var(--spam-bg); color: var(--spam-fg); }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .meter {
+      height: 7px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    .meter-fill { height: 100%; transition: width 220ms ease-out; background: var(--primary); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      font-size: 0.78rem;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      color: var(--ink-secondary);
+    }
+
+    .batch-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .batch-item:last-child { border-bottom: none; }
+
+    footer {
+      margin-top: 8px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Spam Detection Agent</h1>
+        <p class="sub">Explainable Naive Bayes (unigrams + bigrams) paired with phishing signal detection for SMS and email.</p>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <div class="tabs" role="tablist">
+          <button class="tab" id="tabSingle" aria-selected="true">Single</button>
+          <button class="tab" id="tabBatch" aria-selected="false">Batch</button>
+        </div>
+        <button class="btn btn-sm" id="btnTheme">Dark</button>
+      </div>
+    </header>
+
+    <!-- SINGLE MESSAGE ANALYZER -->
+    <section id="panelSingle" class="card">
+      <div class="samples">
+        <button class="btn btn-sm" data-sample="URGENT: Your bank account has been suspended due to BVN verification failure. Update your PIN and OTP immediately at http://verify-bvn-ng.xyz">Bank phishing</button>
+        <button class="btn btn-sm" data-sample="Congratulations! You won 500,000 naira in our promo. Click http://bit.ly/claim-now before midnight!">Promo scam</button>
+        <button class="btn btn-sm" data-sample="Hey William, are we still meeting at 2pm to review the CSC 331 slides and project repo?">Legit chat</button>
+        <button class="btn btn-sm" data-sample="Debit Alert: NGN 5,000.00 debited from your account for POS purchase at Shoprite Ikeja. Avail Bal: NGN 42,300.00.">Real bank alert</button>
+      </div>
+
+      <textarea id="msgInput" placeholder="Paste any SMS, email, or WhatsApp message here to inspect it…"></textarea>
+
+      <div class="row">
+        <span class="mono" style="font-size:0.78rem; color:var(--ink-muted);" id="metricsLine">Loading model stats…</span>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" id="btnClear">Clear</button>
+          <button class="btn btn-primary" id="btnAnalyze">Analyze message</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="resultCard" class="card hidden">
+      <div class="verdict-row">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="badge" id="verdictBadge">Safe</span>
+          <span style="font-weight:600;" id="adviceText"></span>
+        </div>
+        <span class="mono" style="font-size:1.15rem; font-weight:700;" id="scoreText">0%</span>
+      </div>
+      <div class="meter"><div class="meter-fill" id="meterFill" style="width:0%;"></div></div>
+      <div id="signalsWrap" style="margin-top:12px;">
+        <div style="font-size:0.8rem; font-weight:600; color:var(--ink-muted);">Detected phishing &amp; spam signals</div>
+        <div class="chips" id="signalsList"></div>
+      </div>
+      <div style="margin-top:14px;">
+        <div style="font-size:0.8rem; font-weight:600; color:var(--ink-muted);">Top weighted Naive Bayes words</div>
+        <div class="chips" id="tokensList"></div>
+      </div>
+    </section>
+
+    <!-- BATCH SCANNER -->
+    <section id="panelBatch" class="card hidden">
+      <p class="sub" style="margin-bottom:10px;">Paste multiple messages (one per line) to classify them in one pass.</p>
+      <textarea id="batchInput" placeholder="Line 1: Congratulations! Claim your free iPhone now at bit.ly/win&#10;Line 2: Hey, did you push the latest commit to GitHub?"></textarea>
+      <div class="row">
+        <span class="mono" style="font-size:0.8rem; color:var(--ink-muted);" id="batchSummary"></span>
+        <button class="btn btn-primary" id="btnBatch">Run batch scan</button>
+      </div>
+      <div id="batchResults" style="margin-top:14px;"></div>
+    </section>
+
+    <footer>
+      <span>Popoola William Ariseoluwa · Financial Technology · 24AG034864</span>
+      <span class="mono">CSC 331 · Naive Bayes + Heuristics</span>
+    </footer>
+  </div>
+
+  <script>
+    const msgInput = document.getElementById("msgInput");
+    const resultCard = document.getElementById("resultCard");
+
+    async function loadMetrics() {
+      const m = await (await fetch("/api/metrics")).json();
+      document.getElementById("metricsLine").textContent = `${m.samples} training samples · ${m.vocab_size} features · ${m.accuracy}% accuracy`;
+    }
+
+    async function runAnalyze() {
+      const text = msgInput.value.trim();
+      if (!text) return;
+      const d = await (await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) })).json();
+      resultCard.classList.remove("hidden");
+      const badge = document.getElementById("verdictBadge");
+      badge.textContent = d.verdict;
+      badge.className = `badge badge-${d.verdict}`;
+      document.getElementById("adviceText").textContent = d.advice;
+      document.getElementById("scoreText").textContent = `${d.spam_probability}% spam risk`;
+      document.getElementById("meterFill").style.width = `${d.spam_probability}%`;
+
+      document.getElementById("signalsList").innerHTML = d.signals.length
+        ? d.signals.map((s) => `<span class="chip">${s.name} (+${s.weight}%)</span>`).join("")
+        : `<span class="chip">No phishing heuristics triggered</span>`;
+
+      document.getElementById("tokensList").innerHTML = d.top_tokens.length
+        ? d.top_tokens.map((t) => `<span class="chip mono">${t.token} (${t.lean})</span>`).join("")
+        : `<span class="chip">Not enough tokens</span>`;
+    }
+
+    document.getElementById("btnAnalyze").addEventListener("click", runAnalyze);
+    document.getElementById("btnClear").addEventListener("click", () => { msgInput.value = ""; resultCard.classList.add("hidden"); });
+    document.querySelectorAll("[data-sample]").forEach((b) => b.addEventListener("click", () => { msgInput.value = b.dataset.sample; runAnalyze(); }));
+
+    document.getElementById("btnBatch").addEventListener("click", async () => {
+      const lines = document.getElementById("batchInput").value.split(/\r?\n/).filter((l) => l.trim());
+      if (!lines.length) return;
+      const d = await (await fetch("/api/batch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: lines }) })).json();
+      document.getElementById("batchSummary").textContent = `${d.total} scanned · ${d.spam} spam · ${d.suspicious} suspicious · ${d.safe} safe`;
+      document.getElementById("batchResults").innerHTML = d.results.map((r) => `
+        <div class="batch-item">
+          <div style="flex:1; min-width:0; font-size:0.88rem;">${r.text.replace(/</g, "&lt;")}</div>
+          <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+            <span class="mono" style="font-size:0.8rem; color:var(--ink-muted);">${r.spam_probability}%</span>
+            <span class="badge badge-${r.verdict}">${r.verdict}</span>
+          </div>
+        </div>`).join("");
+    });
+
+    document.getElementById("tabSingle").addEventListener("click", () => {
+      document.getElementById("tabSingle").setAttribute("aria-selected", "true");
+      document.getElementById("tabBatch").setAttribute("aria-selected", "false");
+      document.getElementById("panelSingle").classList.remove("hidden");
+      document.getElementById("panelBatch").classList.add("hidden");
+    });
+    document.getElementById("tabBatch").addEventListener("click", () => {
+      document.getElementById("tabBatch").setAttribute("aria-selected", "true");
+      document.getElementById("tabSingle").setAttribute("aria-selected", "false");
+      document.getElementById("panelBatch").classList.remove("hidden");
+      document.getElementById("panelSingle").classList.add("hidden");
+      resultCard.classList.add("hidden");
+    });
+
+    document.getElementById("btnTheme").addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      document.getElementById("btnTheme").textContent = next === "dark" ? "Light" : "Dark";
+    });
+
+    loadMetrics();
+  </script>
+</body>
+</html>
